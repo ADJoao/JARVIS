@@ -3,6 +3,8 @@ import { store, uid, useData } from '../lib/storage';
 import { CATEGORIES, checkXp, leagueOf, levelInfo, xpForLevel, xpSummary } from '../lib/game';
 import { MISSION_XP_BONUS, moodOf, REVIEW_XP, TIER_XP } from '../lib/quests';
 import { MissionsCard } from '../components/Missions';
+import { GoalsView } from '../components/GoalsView';
+import { InsightsCard, MonthRecapSheet } from '../components/MonthRecap';
 import { addDays, dayKey, fmtDayMonth, startOfDay } from '../lib/date';
 import { Ring } from '../components/Ring';
 import { Icon } from '../components/Icon';
@@ -11,7 +13,7 @@ import { askConfirm } from '../components/Dialog';
 import { Report } from './Report';
 import type { Redemption, Reward } from '../lib/types';
 
-type View = 'level' | 'shop' | 'report';
+type View = 'level' | 'goals' | 'shop' | 'report';
 
 export function Progress({ view, onView }: { view: View; onView: (v: View) => void }) {
   return (
@@ -19,18 +21,26 @@ export function Progress({ view, onView }: { view: View; onView: (v: View) => vo
       <header className="top">
         <h1>Progresso</h1>
       </header>
-      <div className="segmented">
+      <div className="segmented stacked">
         <button className={view === 'level' ? 'on' : ''} onClick={() => onView('level')}>
-          🏅 Nível
+          <span>🏅</span>
+          Nível
+        </button>
+        <button className={view === 'goals' ? 'on' : ''} onClick={() => onView('goals')}>
+          <span>🧭</span>
+          Metas
         </button>
         <button className={view === 'shop' ? 'on' : ''} onClick={() => onView('shop')}>
-          🎁 Loja
+          <span>🎁</span>
+          Loja
         </button>
         <button className={view === 'report' ? 'on' : ''} onClick={() => onView('report')}>
-          📊 Relatório
+          <span>📊</span>
+          Relatório
         </button>
       </div>
       {view === 'level' && <LevelView onShop={() => onView('shop')} />}
+      {view === 'goals' && <GoalsView />}
       {view === 'shop' && <ShopView />}
       {view === 'report' && <Report embedded />}
     </div>
@@ -46,6 +56,7 @@ function LevelView({ onShop }: { onShop: () => void }) {
   const maxCat = Math.max(...Object.values(xp.byCategory), 1);
   const league = leagueOf(lv.level);
   const [showAll, setShowAll] = useState(false);
+  const [recap, setRecap] = useState(false);
   const unlocked = xp.badgeList.filter((b) => b.unlocked).length;
   // conquistas: desbloqueadas primeiro, depois as mais perto de sair
   const badges = [...xp.badgeList].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.done / b.target - a.done / a.target);
@@ -80,6 +91,17 @@ function LevelView({ onShop }: { onShop: () => void }) {
       </section>
 
       <MissionsCard />
+
+      <button className="close-day-btn glass" onClick={() => setRecap(true)}>
+        <span className="cd-emoji">📅</span>
+        <span className="cd-main">
+          <strong>Retrospectiva do mês</strong>
+          <span className="tiny muted">Seu mês em números, para ver e compartilhar</span>
+        </span>
+        <Icon name="right" size={18} />
+      </button>
+
+      <InsightsCard />
 
       <section className="glass list-card">
         <div className="chart-head">
@@ -184,6 +206,12 @@ function LevelView({ onShop }: { onShop: () => void }) {
           </div>
           <div className="xp-row">
             <span>
+              ⚔️ Desafios, metas e hábitos<span className="tiny muted"> · você ganhou {xp.goals.toLocaleString('pt-BR')} XP</span>
+            </span>
+            <strong className="xp-text">você define</strong>
+          </div>
+          <div className="xp-row">
+            <span>
               🏅 Conquistas<span className="tiny muted"> · bronze, prata e ouro</span>
             </span>
             <strong className="xp-text">+30 a 200</strong>
@@ -196,6 +224,7 @@ function LevelView({ onShop }: { onShop: () => void }) {
       </section>
 
       {editXp && <XpSettings onClose={() => setEditXp(false)} />}
+      {recap && <MonthRecapSheet onClose={() => setRecap(false)} />}
     </>
   );
 }

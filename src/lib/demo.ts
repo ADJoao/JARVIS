@@ -64,7 +64,11 @@ function demoData(): UserData {
       const at = today.getTime() - i * day + (9 + r(3 + k) * 11) * 3600_000;
       if (at < now) txs.push({ id: `f${i}-${k}`, type: 'in', amount: Math.round((50 + r(4 + k) * 450) * 100), note: notes[Math.floor(r(9 + k) * notes.length)], at });
     }
-    if (r(7) < 0.15) txs.push({ id: `o${i}`, type: 'out', amount: Math.round((80 + r(8) * 300) * 100), note: 'Gasto', at: today.getTime() - i * day + 15 * 3600_000 });
+    if (r(7) < 0.35) {
+      const cat = ['c1', 'c2', 'c3', 'c4'][Math.floor(r(11) * 4)];
+      const names: Record<string, string> = { c1: 'Lanche', c2: 'Mercado', c3: 'Uber', c4: 'Cinema' };
+      txs.push({ id: `o${i}`, type: 'out', amount: Math.round((15 + r(8) * 120) * 100), note: names[cat], category: cat, at: today.getTime() - i * day + 15 * 3600_000 });
+    }
   }
   const reviews: DayReview[] = [];
   for (let i = 12; i >= 1; i--) {
@@ -74,10 +78,65 @@ function demoData(): UserData {
   const data: UserData = {
     version: 1,
     reviews,
+    challenges: [
+      {
+        id: 'ch1',
+        title: 'Beber toda a água 7 dias seguidos',
+        emoji: '💧',
+        kind: 'daily',
+        target: 7,
+        xp: 150,
+        marks: [1, 2, 3, 4].map((k) => ({ at: now - k * day, n: 1 })),
+        createdAt: now - 5 * day,
+      },
+      {
+        id: 'ch2',
+        title: 'Ler 100 páginas',
+        emoji: '📖',
+        kind: 'count',
+        target: 100,
+        unit: 'páginas',
+        xp: 200,
+        marks: [{ at: now - 3 * day, n: 20 }, { at: now - day, n: 35 }],
+        createdAt: now - 6 * day,
+      },
+    ],
+    habits: [{ id: 'h1', name: 'Refrigerante', emoji: '🥤', why: 'Mais saúde e economia', start: now - 20 * day, slips: [now - 9 * day], createdAt: now - 20 * day }],
+    goals: [
+      {
+        id: 'g1',
+        title: 'Faturar R$ 5 mil por mês',
+        emoji: '🚀',
+        why: 'Ter minha própria renda',
+        deadline: dayKey(now + 180 * day),
+        pinned: true,
+        stepXp: 50,
+        bonusXp: 500,
+        createdAt: now - 10 * day,
+        steps: [
+          { id: 's1', text: 'Escolher o produto', doneAt: now - 8 * day },
+          { id: 's2', text: 'Criar a página de vendas', doneAt: now - 2 * day },
+          { id: 's3', text: 'Fazer a primeira campanha' },
+          { id: 's4', text: 'Primeira venda' },
+          { id: 's5', text: 'R$ 1.000 em um mês' },
+        ],
+      },
+    ],
     activities,
     logs,
     sleep,
-    finance: { ...DEFAULT_FINANCE(), txs, goal: 2000000, goalName: 'Meta do mês' },
+    finance: {
+      ...DEFAULT_FINANCE(),
+      txs,
+      goal: 2000000,
+      goalName: 'Meta do mês',
+      categories: [
+        { id: 'c1', name: 'Lanche', emoji: '🍔', limit: 20000 },
+        { id: 'c2', name: 'Mercado', emoji: '🛒' },
+        { id: 'c3', name: 'Transporte', emoji: '🚌', limit: 15000 },
+        { id: 'c4', name: 'Lazer', emoji: '🎮' },
+      ],
+    },
     notes: [
       {
         id: 'n1',

@@ -153,3 +153,42 @@ export function sleepSummaryText(data: UserData): string {
     lines.push(`\nNesta semana: média de **${fmtHours(w.avg)}** em ${w.recorded} ${w.recorded === 1 ? 'noite' : 'noites'}, ${w.goodNights} dentro do ideal (7–9h).${prev.recorded ? ` Semana passada: ${fmtHours(prev.avg)}.` : ''}`);
   return lines.join('\n');
 }
+
+// ---------------- nota do sono (0 a 100) ----------------
+export interface SleepScore {
+  score: number;
+  label: string;
+  tone: 'good' | 'ok' | 'warn' | 'bad';
+  /** Pontos de cada parte: duração (50), regularidade (25) e como acordou (25). */
+  parts: { duration: number; regularity: number; quality: number };
+}
+
+/**
+ * Nota da noite: quantidade de sono perto da meta (50 pts), dormir no horário de sempre (25 pts,
+ * comparado com a mediana das 7 noites anteriores) e como acordou (25 pts; sem resposta conta 15).
+ */
+export function sleepScore(e: SleepEntry, all: SleepEntry[], goal: number): SleepScore {
+  const h = hoursOf(e);
+  let duration: number;
+  if (h >= goal - 0.25 && h <= goal + 1.5) duration = 50;
+  else if (h < goal) duration = 50 * Math.max(0, 1 - (goal - 0.25 - h) / 4);
+  else duration = 50 * Math.max(0, 1 - (h - goal - 1.5) / 3);
+
+  const prev = all
+    .filter((s) => s.end < e.end && s.id !== e.id)
+    .sort((a, b) => b.end - a.end)
+    .slice(0, 7)
+    .map((s) => bedMinutes(s.start))
+    .sort((a, b) => a - b);
+  let regularity = 20;
+  if (prev.length >= 3) {
+    const median = prev[Math.floor(prev.length / 2)];
+    const diff = Math.abs(bedMinutes(e.start) - median);
+    regularity = diff <= 30 ? 25 : 25 * Math.max(0, 1 - (diff - 30) / 150);
+  }
+  const quality = e.quality ? ((e.quality - 1) / 4) * 25 : 15;
+  const score = Math.round(duration + regularity + quality);
+  const label = score >= 85 ? 'Excelente' : score >= 70 ? 'Boa' : score >= 50 ? 'Regular' : 'Ruim';
+  const tone = score >= 85 ? 'good' : score >= 70 ? 'ok' : score >= 50 ? 'warn' : 'bad';
+  return { score, label, tone, parts: { duration: Math.round(duration), regularity: Math.round(regularity), quality: Math.round(quality) } };
+}

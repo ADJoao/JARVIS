@@ -10,6 +10,7 @@ import { reminder } from '../lib/smalltalk';
 import { activityDayXp } from '../lib/game';
 import { addDays, dayKey, fmtMinutes, fromKey } from '../lib/date';
 import { dayStats } from '../lib/stats';
+import { CategoryPicker, checkBudget } from './MoneyCategories';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
 
@@ -149,6 +150,7 @@ export function IncomeForm({ onClose, onDone }: FormProps) {
 export function ExpenseForm({ onClose, onDone }: FormProps) {
   const [cents, setCents] = useState(0);
   const [what, setWhat] = useState('');
+  const [category, setCategory] = useState<string | undefined>();
   return (
     <Sheet title="💸 Gastei dinheiro" onClose={onClose}>
       <label className="field-label">Quanto saiu?</label>
@@ -160,12 +162,14 @@ export function ExpenseForm({ onClose, onDone }: FormProps) {
         onChange={setWhat}
         placeholder="Ex.: Presente da minha mãe"
       />
+      <CategoryPicker value={category} onChange={setCategory} />
       <button
         className="btn danger block"
         disabled={cents <= 0}
         onClick={() => {
           const note = plain(what).trim() || undefined;
-          store.addTx('out', cents, note);
+          store.addTx('out', cents, note, Date.now(), category);
+          checkBudget(category);
           onDone?.(`Gastei ${money(cents)}${note ? ` com ${note.toLowerCase()}` : ''}`, `Saída registrada: **− ${money(cents)}**${note ? ` (${note})` : ''}.\nSaldo agora: **${money(balance(store.get().finance))}**.`);
           onClose();
         }}

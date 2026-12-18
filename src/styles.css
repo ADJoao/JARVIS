@@ -3175,3 +3175,182 @@ html[data-motion='reduce'] *::after {
 .xp-row strong {
   white-space: nowrap;
 }
+.tone-text-good {
+  color: var(--good);
+}
+.tone-text-ok {
+  color: var(--accent);
+}
+.tone-text-warn {
+  color: var(--warn);
+}
+.tone-text-bad {
+  color: var(--bad);
+}
+
+/* ---------- metas, desafios e hábitos ---------- */
+.stepper > .stepper-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.goal-item {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+}
+.goal-item.old {
+  grid-template-columns: 42px minmax(0, 1fr);
+  opacity: 0.75;
+}
+.habit-item .goal-item {
+  grid-template-columns: 42px minmax(0, 1fr);
+}
+.goal-emoji {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+}
+.goal-main {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.goal-title {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.habit-time {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--good);
+}
+.habit-item {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.habit-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.danger-link {
+  color: var(--bad);
+  justify-self: start;
+  margin-left: 54px;
+}
+.danger-text {
+  color: var(--bad);
+}
+.big-goal {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.big-goal:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.step-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 6px 4px 6px 10px;
+  margin-left: 44px;
+  border-radius: 10px;
+}
+.step-row.done .small {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.check-box {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+}
+.check-box.on {
+  background: var(--good);
+  border-color: transparent;
+  color: #0b0d1c;
+}
+.step-edit {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: center;
+}
+.emoji-chip {
+  font-size: 18px;
+  padding: 6px 9px;
+}
+.insight {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.insight span:first-child {
+  font-size: 20px;
+}
+.mission.custom {
+  width: 100%;
+  text-align: left;
+}
+.missions-head .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.month-nav strong {
+  font-size: 18px;
+}
+.month-nav .icon-btn:disabled {
+  opacity: 0.35;
+}
+.habit-mini {
+  color: var(--good);
+  font-weight: 650;
+}
+.full-btn {
+  width: 100%;
+  text-align: left;
+}
+.budget-meter {
+  height: 7px;
+}
+.segmented.stacked button {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 7px 2px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.segmented.stacked button span {
+  font-size: 17px;
+  line-height: 1.2;
+}

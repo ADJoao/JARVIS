@@ -70,7 +70,7 @@ export function CloseDay({ onClose }: { onClose: () => void }) {
             Você completou {Math.round(day.score * 100)}% da rotina hoje. Amanhã tente marcar as coisas na hora: missões de "marcar na hora" valem mais XP. ⚡
           </p>
         </div>
-        <MissionsCard compact />
+        <MissionsCard compact noEdit />
         <button className="btn primary block" onClick={onClose}>
           Boa noite! 🌙
         </button>
@@ -134,7 +134,7 @@ export function CloseDay({ onClose }: { onClose: () => void }) {
       </div>
       <textarea className="input" rows={2} placeholder="Algo que queira lembrar deste dia? (opcional)" value={note} onChange={(e) => setNote(e.target.value)} />
 
-      <MissionsCard compact />
+      <MissionsCard compact noEdit />
 
       <button
         className="btn primary block"

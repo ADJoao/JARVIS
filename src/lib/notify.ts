@@ -14,6 +14,37 @@ function numId(s: string, salt: number): number {
   return (h >>> 1) % 2_000_000_000;
 }
 
+/** Tipo de notificação com o botão "✅ Feito" (registra a atividade sem abrir o app). */
+export const LOG_ACTION_TYPE = 'JARVIS_LOG';
+let actionsRegistered = false;
+async function registerActions() {
+  if (actionsRegistered) return;
+  actionsRegistered = true;
+  try {
+    await LocalNotifications.registerActionTypes({
+      types: [{ id: LOG_ACTION_TYPE, actions: [{ id: 'done', title: '✅ Feito' }] }],
+    });
+  } catch (e) {
+    actionsRegistered = false;
+    console.warn('Falha ao registrar botões de notificação', e);
+  }
+}
+
+/**
+ * Escuta o toque em "✅ Feito" numa notificação de rotina e registra a atividade.
+ * Retorna uma função para parar de escutar.
+ */
+export function listenNotificationActions(onDone: (activityId: string, at: number) => void): () => void {
+  if (!isNative()) return () => undefined;
+  const sub = LocalNotifications.addListener('localNotificationActionPerformed', (ev) => {
+    const id = ev.notification.extra?.activityId as string | undefined;
+    if (ev.actionId === 'done' && id) onDone(id, Date.now());
+  });
+  return () => {
+    sub.then((s) => s.remove());
+  };
+}
+
 export async function ensurePermission(): Promise<boolean> {
   if (!isNative()) return false;
   const cur = await LocalNotifications.checkPermissions();
@@ -38,6 +69,7 @@ export async function rescheduleAll(data: UserData): Promise<void> {
     if (!data.settings.notifications) return;
     if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
 
+    await registerActions();
     const list: LocalNotificationSchema[] = [];
     const now = Date.now();
     const discreet = data.settings.discreet;
@@ -111,6 +143,7 @@ export async function rescheduleAll(data: UserData): Promise<void> {
       if (a.reminder && times.length) {
         const title = discreet ? DISCREET_TITLE : `${a.emoji} ${a.name}`;
         const s = a.schedule;
+        const act = { actionTypeId: LOG_ACTION_TYPE, extra: { activityId: a.id } };
         times.forEach((t, ti) => {
           const [hour, minute] = t.split(':').map(Number);
           const body = discreet
@@ -121,15 +154,15 @@ export async function rescheduleAll(data: UserData): Promise<void> {
                 ? `Meta de hoje: ${a.goal}${a.unit ? ` ${a.unit}` : ''}.`
                 : 'Hora da sua rotina!';
           if (s.kind === 'daily') {
-            list.push({ id: numId(a.id, 1000 + ti), title, body, schedule: { on: { hour, minute }, allowWhileIdle: true } });
+            list.push({ id: numId(a.id, 1000 + ti), title, body, schedule: { on: { hour, minute }, allowWhileIdle: true }, ...act });
           } else if (s.kind === 'weekdays') {
             // Capacitor: 1 = domingo ... 7 = sábado
             for (const d of s.days)
-              list.push({ id: numId(a.id, 2000 + ti * 10 + d), title, body, schedule: { on: { weekday: d + 1, hour, minute }, allowWhileIdle: true } });
+              list.push({ id: numId(a.id, 2000 + ti * 10 + d), title, body, schedule: { on: { weekday: d + 1, hour, minute }, allowWhileIdle: true }, ...act });
           } else if (s.kind === 'once') {
             const [y, m, d] = s.date.split('-').map(Number);
             const at = new Date(y, m - 1, d, hour, minute);
-            if (at.getTime() > now) list.push({ id: numId(a.id, 3000 + ti), title, body, schedule: { at, allowWhileIdle: true } });
+            if (at.getTime() > now) list.push({ id: numId(a.id, 3000 + ti), title, body, schedule: { at, allowWhileIdle: true }, ...act });
           }
         });
       }
@@ -143,6 +176,8 @@ export async function rescheduleAll(data: UserData): Promise<void> {
             title: discreet ? DISCREET_TITLE : `${a.emoji} Já faz ${a.alertHours}h…`,
             body: discreet ? DISCREET_BODY : `Você está há ${a.alertHours} horas sem registrar "${a.name}".`,
             schedule: { at, allowWhileIdle: true },
+            actionTypeId: LOG_ACTION_TYPE,
+            extra: { activityId: a.id },
           });
       }
     }

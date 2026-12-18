@@ -4,6 +4,7 @@ import { dayStats, indexLogs } from './stats';
 import { hoursOf } from './sleep';
 import { goalProgress } from './finance';
 import { noteProgress } from './game';
+import { challengeStatus, goalProgress as bigGoalProgress, habitBest } from './goals';
 
 /** Registro feito "na hora": marcado até 45 min depois do horário informado. Registros antigos (sem `rec`) contam. */
 export const LIVE_WINDOW = 45 * 60_000;
@@ -172,12 +173,19 @@ function hash(s: string): number {
 }
 
 /** Sorteia 3 missões para o dia (sempre as mesmas para o mesmo dia). Sempre inclui uma de "marcar na hora". */
+/**
+ * Missões do dia: as automáticas sorteadas (quantas e quais o usuário escolhe) + as criadas por ele.
+ * Personalizadas entram como "c:<id>".
+ */
 export function pickMissions(d: UserData, day: string): string[] {
-  const pool = MISSIONS.filter((m) => !m.available || m.available(d));
+  const off = new Set(d.game.disabledMissions ?? []);
+  const count = Math.max(0, Math.min(3, d.game.autoMissions ?? 3));
+  const pool = MISSIONS.filter((m) => !off.has(m.id) && (!m.available || m.available(d)));
   const ranked = [...pool].sort((a, b) => hash(day + a.id) - hash(day + b.id));
   const live = ranked.find((m) => ['live3', 'morning', 'spread'].includes(m.id));
-  const out = live ? [live.id] : [];
-  for (const m of ranked) if (out.length < 3 && !out.includes(m.id)) out.push(m.id);
+  const out = live && count > 0 ? [live.id] : [];
+  for (const m of ranked) if (out.length < count && !out.includes(m.id)) out.push(m.id);
+  for (const c of d.game.customMissions ?? []) out.push(`c:${c.id}`);
   return out;
 }
 
@@ -186,17 +194,30 @@ export interface MissionState {
   done: number;
   target: number;
   complete: boolean;
+  /** Missão criada pelo usuário (marca-se à mão). */
+  custom?: string;
 }
 
 export function missionsFor(d: UserData, day: Date): MissionState[] {
-  const ids = d.game.missions?.[dayKey(day)] ?? pickMissions(d, dayKey(day));
-  return ids
-    .map((id) => missionById.get(id))
-    .filter((m): m is MissionDef => Boolean(m))
-    .map((def) => {
-      const [done, target] = def.progress(d, day);
-      return { def, done, target, complete: done >= target };
-    });
+  const key = dayKey(day);
+  const ids = d.game.missions?.[key] ?? pickMissions(d, key);
+  const checks = d.game.missionChecks?.[key] ?? [];
+  const customs = new Map((d.game.customMissions ?? []).map((m) => [m.id, m]));
+  const out: MissionState[] = [];
+  for (const id of ids) {
+    if (id.startsWith('c:')) {
+      const c = customs.get(id.slice(2));
+      if (!c) continue;
+      const done = checks.includes(c.id) ? 1 : 0;
+      out.push({ def: { id, emoji: c.emoji, title: c.title, hint: 'Toque para marcar como feita', xp: c.xp, progress: () => [done, 1] }, done, target: 1, complete: done === 1, custom: c.id });
+      continue;
+    }
+    const def = missionById.get(id);
+    if (!def) continue;
+    const [done, target] = def.progress(d, day);
+    out.push({ def, done, target, complete: done >= target });
+  }
+  return out;
 }
 
 /** XP de todas as missões já concluídas (só dias em que as missões foram sorteadas). */
@@ -246,6 +267,9 @@ export interface BadgeCtx {
   baseLevel: number;
   earlyLogs: number;
   timeGoals: number;
+  challengesDone: number;
+  goalsDone: number;
+  habitBestDays: number;
 }
 
 export const BADGES: BadgeDef[] = [
@@ -283,6 +307,11 @@ export const BADGES: BadgeDef[] = [
   { id: 'review7', emoji: '📔', name: 'Diário em dia', desc: 'Feche o dia 7 vezes', tier: 'bronze', progress: (c) => [c.reviews, 7] },
   { id: 'review30', emoji: '📚', name: 'Autoconhecimento', desc: 'Feche o dia 30 vezes', tier: 'prata', progress: (c) => [c.reviews, 30] },
   { id: 'shop', emoji: '🎁', name: 'Merecido', desc: 'Troque pontos por uma recompensa', tier: 'bronze', progress: (c) => [c.d.game.redemptions.length, 1] },
+  { id: 'challenge1', emoji: '⚔️', name: 'Desafio aceito', desc: 'Cumpra um desafio criado por você', tier: 'prata', progress: (c) => [c.challengesDone, 1] },
+  { id: 'challenge5', emoji: '🗡️', name: 'Desafiante', desc: 'Cumpra 5 desafios', tier: 'ouro', progress: (c) => [c.challengesDone, 5] },
+  { id: 'bigGoal', emoji: '🧭', name: 'Objetivo alcançado', desc: 'Conclua todas as etapas de uma meta grande', tier: 'ouro', progress: (c) => [c.goalsDone, 1] },
+  { id: 'quit7', emoji: '🚭', name: 'Força de vontade', desc: '7 dias sem um hábito que quer largar', tier: 'prata', progress: (c) => [Math.floor(c.habitBestDays), 7] },
+  { id: 'quit30', emoji: '🦾', name: 'Livre', desc: '30 dias sem um hábito que quer largar', tier: 'ouro', progress: (c) => [Math.floor(c.habitBestDays), 30] },
   { id: 'level5', emoji: '🥉', name: 'Nível 5', desc: 'Chegue ao nível 5', tier: 'prata', progress: (c) => [c.baseLevel, 5] },
   { id: 'level10', emoji: '🥇', name: 'Nível 10', desc: 'Chegue ao nível 10', tier: 'ouro', progress: (c) => [c.baseLevel, 10] },
 ];
@@ -335,6 +364,9 @@ export function badgeCtx(d: UserData, baseLevel: number, missions = missionXp(d)
     reviews: d.reviews.length,
     baseLevel,
     timeGoals,
+    challengesDone: d.challenges.filter((c) => challengeStatus(c) === 'done').length,
+    goalsDone: d.goals.filter((g) => bigGoalProgress(g).complete).length,
+    habitBestDays: Math.max(0, ...d.habits.map((h) => habitBest(h) / 86_400_000)),
   };
 }
 

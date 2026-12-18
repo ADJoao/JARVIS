@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import type { Activity, DayReview, Finance, Game, LogEntry, MoneyTx, Note, Reward, Settings, SleepEntry, UserData } from './types';
+import type { Activity, Challenge, CustomMission, DayReview, Finance, LongGoal, MoneyCategory, QuitHabit, Game, LogEntry, MoneyTx, Note, Reward, Settings, SleepEntry, UserData } from './types';
 import { DEFAULT_GAME } from './game';
 import { DEFAULT_FINANCE, balance } from './finance';
+import { dayKey as dayKeyOf } from './date';
 
 export const uid = () =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -36,6 +37,9 @@ const emptyData = (): UserData => ({
   finance: DEFAULT_FINANCE(),
   notes: [],
   reviews: [],
+  challenges: [],
+  habits: [],
+  goals: [],
   game: DEFAULT_GAME(),
   settings: { ...DEFAULT_SETTINGS },
 });
@@ -49,6 +53,9 @@ function migrate(parsed: Partial<UserData>): UserData {
     finance: { ...DEFAULT_FINANCE(), ...parsed.finance },
     notes: parsed.notes ?? [],
     reviews: parsed.reviews ?? [],
+    challenges: parsed.challenges ?? [],
+    habits: parsed.habits ?? [],
+    goals: parsed.goals ?? [],
     game: { ...DEFAULT_GAME(), ...parsed.game, xp: { ...DEFAULT_GAME().xp, ...parsed.game?.xp } },
     settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
   } as UserData;
@@ -197,8 +204,9 @@ class Store {
   }
 
   // ---- finanças ----
-  addTx(type: MoneyTx['type'], amount: number, note?: string, at = Date.now()): MoneyTx {
-    const tx = { id: uid(), type, amount, note: note?.trim() || undefined, at };
+  addTx(type: MoneyTx['type'], amount: number, note?: string, at = Date.now(), category?: string): MoneyTx {
+    const tx: MoneyTx = { id: uid(), type, amount, note: note?.trim() || undefined, at };
+    if (category) tx.category = category;
     this.update((d) => ({ ...d, finance: { ...d.finance, txs: [...d.finance.txs, tx] } }));
     return tx;
   }
@@ -246,6 +254,76 @@ class Store {
 
   deleteNote(id: string) {
     this.update((d) => ({ ...d, notes: d.notes.filter((n) => n.id !== id) }));
+  }
+
+  saveCategory(c: MoneyCategory) {
+    this.update((d) => {
+      const list = d.finance.categories ?? [];
+      const categories = list.some((x) => x.id === c.id) ? list.map((x) => (x.id === c.id ? c : x)) : [...list, c];
+      return { ...d, finance: { ...d.finance, categories } };
+    });
+  }
+
+  deleteCategory(id: string) {
+    this.update((d) => ({
+      ...d,
+      finance: {
+        ...d.finance,
+        categories: (d.finance.categories ?? []).filter((c) => c.id !== id),
+        txs: d.finance.txs.map((t) => (t.category === id ? { ...t, category: undefined } : t)),
+      },
+    }));
+  }
+
+  setTxCategory(id: string, category?: string) {
+    this.update((d) => ({ ...d, finance: { ...d.finance, txs: d.finance.txs.map((t) => (t.id === id ? { ...t, category } : t)) } }));
+  }
+
+  // ---- desafios, hábitos e metas ----
+  saveChallenge(c: Challenge) {
+    this.update((d) => ({ ...d, challenges: upsert(d.challenges, c) }));
+  }
+  deleteChallenge(id: string) {
+    this.update((d) => ({ ...d, challenges: d.challenges.filter((c) => c.id !== id) }));
+  }
+  saveHabit(h: QuitHabit) {
+    this.update((d) => ({ ...d, habits: upsert(d.habits, h) }));
+  }
+  deleteHabit(id: string) {
+    this.update((d) => ({ ...d, habits: d.habits.filter((h) => h.id !== id) }));
+  }
+  saveGoal(g: LongGoal) {
+    this.update((d) => ({ ...d, goals: upsert(d.goals, g) }));
+  }
+  deleteGoal(id: string) {
+    this.update((d) => ({ ...d, goals: d.goals.filter((g) => g.id !== id) }));
+  }
+
+  // ---- missões personalizadas ----
+  saveCustomMission(m: CustomMission) {
+    this.update((d) => {
+      const list = d.game.customMissions ?? [];
+      const isNew = !list.some((x) => x.id === m.id);
+      const today = dayKeyOf(Date.now());
+      const missions = { ...d.game.missions };
+      // missão nova já aparece hoje
+      if (isNew && missions[today]) missions[today] = [...missions[today], `c:${m.id}`];
+      return { ...d, game: { ...d.game, missions, customMissions: isNew ? [...list, m] : list.map((x) => (x.id === m.id ? m : x)) } };
+    });
+  }
+  deleteCustomMission(id: string) {
+    this.update((d) => ({ ...d, game: { ...d.game, customMissions: (d.game.customMissions ?? []).filter((m) => m.id !== id) } }));
+  }
+  toggleMissionCheck(day: string, id: string) {
+    this.update((d) => {
+      const cur = d.game.missionChecks?.[day] ?? [];
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      return { ...d, game: { ...d.game, missionChecks: { ...d.game.missionChecks, [day]: next } } };
+    });
+  }
+  /** Refaz o sorteio das missões automáticas de hoje (após mudar as preferências). */
+  resetMissions(day: string, ids: string[]) {
+    this.update((d) => ({ ...d, game: { ...d.game, missions: { ...d.game.missions, [day]: ids } } }));
   }
 
   // ---- fechar o dia ----
@@ -304,6 +382,10 @@ class Store {
       throw new Error('Arquivo de backup inválido.');
     this.update(() => migrate(parsed));
   }
+}
+
+function upsert<T extends { id: string }>(list: T[], item: T): T[] {
+  return list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
 }
 
 export const store = new Store();

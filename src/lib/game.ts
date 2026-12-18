@@ -1,6 +1,7 @@
 import type { Activity, CategoryId, Game, Note, Reward, UserData } from './types';
 import { dayKey } from './date';
 import { hoursOf } from './sleep';
+import { goalsXp } from './goals';
 import { badgeCtx, badgeStates, missionXp, REVIEW_XP, TIER_XP, type BadgeState } from './quests';
 
 export const CATEGORIES: { id: CategoryId; name: string; emoji: string; hint: string }[] = [
@@ -94,6 +95,8 @@ export interface XpSummary {
   badges: number;
   /** XP de dias fechados (já incluído no total). */
   reviews: number;
+  /** XP de desafios, hábitos largados e metas grandes (já incluído no total). */
+  goals: number;
   badgeList: BadgeState[];
 }
 
@@ -164,13 +167,14 @@ function computeXp(data: UserData): XpSummary {
   // missões, dias fechados e conquistas
   const ms = missionXp(data);
   const reviews = data.reviews.length * REVIEW_XP;
-  const base = Object.values(by).reduce((s, v) => s + v, 0) + ms.xp + reviews;
+  const gx = goalsXp(data);
+  const base = Object.values(by).reduce((s, v) => s + v, 0) + ms.xp + reviews + gx.total;
   const badgeList = badgeStates(badgeCtx(data, levelInfo(base).level, ms));
   const badges = badgeList.filter((b) => b.unlocked).reduce((s, b) => s + TIER_XP[b.def.tier], 0);
 
   const total = base + badges;
   const spent = g.redemptions.reduce((s, r) => s + r.cost, 0);
-  return { total, byCategory: by, sleep, spent, points: total - spent, missions: ms.xp, badges, reviews, badgeList };
+  return { total, byCategory: by, sleep, spent, points: total - spent, missions: ms.xp, badges, reviews, goals: gx.total, badgeList };
 }
 
 /** XP acumulado necessário para chegar ao nível n (nível 1 = 0, 2 = 100, 3 = 300, 4 = 600…). */

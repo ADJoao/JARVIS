@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useData, store } from '../lib/storage';
 import { dayStats, indexLogs, lastLog, logsOn, streak } from '../lib/stats';
-import { addDays, dayKey, fmtDuration, fmtLongDate, greeting, sameDay, startOfDay, startOfWeek, WEEKDAYS_SHORT } from '../lib/date';
+import { addDays, dayKey, fmtDuration, MONTHS, fmtLongDate, greeting, sameDay, startOfDay, startOfWeek, WEEKDAYS_SHORT } from '../lib/date';
 import { Ring } from '../components/Ring';
 import { Icon } from '../components/Icon';
 import { ActivityCard } from '../components/ActivityCard';
@@ -11,6 +11,9 @@ import { levelInfo, noteProgress, xpSummary } from '../lib/game';
 import { notesForToday } from './Notes';
 import { MissionsCard } from '../components/Missions';
 import { moodOf, REVIEW_XP } from '../lib/quests';
+import { challengeMarkedToday, challengeProgress, challengeStatus, goalProgress as bigGoalProgress, habitSince } from '../lib/goals';
+import { GoalCard } from '../components/GoalsView';
+import { MonthRecapSheet } from '../components/MonthRecap';
 import type { Activity } from '../lib/types';
 
 interface Props {
@@ -25,6 +28,7 @@ interface Props {
   onProgress: () => void;
   onNote: (id: string) => void;
   onCloseDay: () => void;
+  onGoals: () => void;
 }
 
 function useNow(ms = 30_000) {
@@ -36,7 +40,7 @@ function useNow(ms = 30_000) {
   return now;
 }
 
-export function Today({ userName, onEdit, onSettings, onSleep, onLogs, onCalendar, onFinance, onRoutines, onProgress, onNote, onCloseDay }: Props) {
+export function Today({ userName, onEdit, onSettings, onSleep, onLogs, onCalendar, onFinance, onRoutines, onProgress, onNote, onCloseDay, onGoals }: Props) {
   const data = useData();
   const now = useNow();
   const [selected, setSelected] = useState(() => startOfDay(new Date()));
@@ -118,6 +122,10 @@ export function Today({ userName, onEdit, onSettings, onSleep, onLogs, onCalenda
       {isToday && <MissionsCard compact />}
 
       {isToday && <CloseDayButton onOpen={onCloseDay} now={now} />}
+
+      {isToday && <RecapBanner />}
+
+      {isToday && <GoalsMini onOpen={onGoals} now={now} />}
 
       {isToday && <SleepCard now={now} onOpen={onSleep} />}
 
@@ -224,6 +232,123 @@ export function Today({ userName, onEdit, onSettings, onSleep, onLogs, onCalenda
     </div>
   );
 }
+
+ /** Desafios ativos, hábitos para largar e metas fixadas, em versão compacta. */
+function GoalsMini({ onOpen, now }: { onOpen: () => void; now: number }) {
+  const data = useData();
+  const ch = data.challenges.filter((c) => !c.archivedAt && challengeStatus(c, now) === 'active');
+  const habits = data.habits.filter((h) => !h.archivedAt);
+  const goals = data.goals.filter((g) => !g.archivedAt && g.pinned && !bigGoalProgress(g).complete);
+  if (!ch.length && !habits.length && !goals.length) return null;
+  return (
+    <section className="glass list-card">
+      <div className="chart-head">
+        <strong>🧭 Metas e desafios</strong>
+        <button className="link-btn" onClick={onOpen}>
+          Ver tudo <Icon name="right" size={14} />
+        </button>
+      </div>
+      {ch.map((c) => {
+        const p = challengeProgress(c);
+        const marked = challengeMarkedToday(c);
+        return (
+          <div key={c.id} className="goal-item">
+            <span className="goal-emoji">{c.emoji}</span>
+            <span className="goal-main">
+              <span className="goal-title">{c.title}</span>
+              <span className="mission-bar">
+                <span style={{ width: `${Math.min(1, p / c.target) * 100}%` }} />
+              </span>
+              <span className="tiny muted">
+                {p}/{c.target} {c.kind === 'daily' ? 'dias' : c.unit || ''}
+              </span>
+            </span>
+            {c.kind === 'daily' ? (
+              <button
+                className={`round-btn ${marked ? 'checked' : ''}`}
+                disabled={marked}
+                aria-label={marked ? 'Já marcado hoje' : `Marcar ${c.title} hoje`}
+                onClick={() => {
+                  const next = { ...c, marks: [...c.marks, { at: Date.now(), n: 1 }] };
+                  if (challengeProgress(next) >= next.target) next.doneAt = Date.now();
+                  store.saveChallenge(next);
+                }}
+              >
+                <Icon name="check" size={18} stroke={2.5} />
+              </button>
+            ) : (
+              <button className="round-btn" aria-label={`Somar em ${c.title}`} onClick={onOpen}>
+                <Icon name="plus" size={18} stroke={2.5} />
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {habits.map((h) => (
+        <div key={h.id} className="goal-item">
+          <span className="goal-emoji">{h.emoji}</span>
+          <span className="goal-main">
+            <span className="goal-title">Sem {h.name.toLowerCase()}</span>
+            <span className="small habit-mini">{fmtDuration(now - habitSince(h))}</span>
+          </span>
+        </div>
+      ))}
+      {goals.map((g) => (
+        <GoalCard key={g.id} g={g} compact />
+      ))}
+    </section>
+  );
+}
+
+/** Nos primeiros dias do mês: convite para ver a retrospectiva do mês passado. */
+function RecapBanner() {
+  const data = useData();
+  const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem('jarvis.recapSeen') === recapKey();
+    } catch {
+      return false;
+    }
+  });
+  const now = new Date();
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const hasData = data.logs.some((l) => l.at >= prev.getTime() && l.at < new Date(now.getFullYear(), now.getMonth(), 1).getTime());
+  if (now.getDate() > 5 || !hasData || hidden) return null;
+  const close = () => {
+    try {
+      localStorage.setItem('jarvis.recapSeen', recapKey());
+    } catch {
+      /* sem armazenamento: só esconde agora */
+    }
+    setHidden(true);
+  };
+  return (
+    <>
+      <button className="close-day-btn glass-strong" onClick={() => setOpen(true)}>
+        <span className="cd-emoji">📅</span>
+        <span className="cd-main">
+          <strong>Sua retrospectiva de {MONTHS[prev.getMonth()]} está pronta</strong>
+          <span className="tiny muted">Veja como foi seu mês</span>
+        </span>
+        <Icon name="right" size={18} />
+      </button>
+      {open && (
+        <MonthRecapSheet
+          initial={{ year: prev.getFullYear(), month: prev.getMonth() }}
+          onClose={() => {
+            setOpen(false);
+            close();
+          }}
+        />
+      )}
+    </>
+  );
+}
+const recapKey = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${n.getMonth()}`;
+};
 
 /** Atalho para "Fechar o dia" (fica em destaque à noite). */
 function CloseDayButton({ onOpen, now }: { onOpen: () => void; now: number }) {

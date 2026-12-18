@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { store, useData } from '../lib/storage';
-import { evaluateSleep, fmtHours, hoursOf, sleepTips, sleepWeek } from '../lib/sleep';
+import { evaluateSleep, fmtHours, hoursOf, sleepScore, sleepTips, sleepWeek } from '../lib/sleep';
 import { addDays, dayKey, fmtDayMonth, fmtTime, startOfDay, WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../lib/date';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
@@ -156,6 +156,7 @@ export function SleepSheet({ onClose, rateId }: Props) {
           {history.map((e) => {
             const h = hoursOf(e);
             const v = evaluateSleep(h, goal);
+            const sc = sleepScore(e, data.sleep, goal);
             return (
               <button key={e.id} className="sleep-row" onClick={() => setEditing({ entry: e })}>
                 <div className="sleep-row-main">
@@ -163,7 +164,7 @@ export function SleepSheet({ onClose, rateId }: Props) {
                     {WEEKDAYS_SHORT[new Date(e.end).getDay()]} {fmtDayMonth(new Date(e.end))} · {fmtTime(e.start)} → {fmtTime(e.end)}
                   </span>
                   <span className="tiny muted">
-                    {fmtHours(h)} · {v.label}
+                    {fmtHours(h)} · {v.label} · nota {sc.score}
                     {e.quality ? ` · acordou ${QUALITY[e.quality - 1]}` : ''}
                   </span>
                 </div>

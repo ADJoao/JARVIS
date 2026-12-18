@@ -4,7 +4,7 @@ import { App as CapApp } from '@capacitor/app';
 import { currentSession, endSession } from './lib/auth';
 import { store, useData } from './lib/storage';
 import { ACCENTS, WALLPAPERS } from './lib/catalog';
-import { rescheduleAll, ensurePermission, isNative } from './lib/notify';
+import { rescheduleAll, ensurePermission, isNative, listenNotificationActions } from './lib/notify';
 import type { Activity, UserAccount } from './lib/types';
 import { Login } from './screens/Login';
 import { Today } from './screens/Today';
@@ -25,7 +25,7 @@ import { dayKey } from './lib/date';
 import { pickMissions, TIER_XP } from './lib/quests';
 
 type Tab = 'today' | 'calendar' | 'routines' | 'notes' | 'assistant' | 'finance' | 'progress';
-type ProgressView = 'level' | 'shop' | 'report';
+type ProgressView = 'level' | 'goals' | 'shop' | 'report';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'today', label: 'Hoje', icon: 'home' },
@@ -134,6 +134,18 @@ export default function App() {
     return () => clearTimeout(t);
   }, [user, data.activities, data.logs, data.settings, data.notes, data.finance]);
 
+  // Botão "✅ Feito" nas notificações de rotina: registra sem abrir o app
+  useEffect(() => {
+    if (!user) return;
+    return listenNotificationActions((activityId, at) => {
+      if (store.get().activities.some((a) => a.id === activityId)) {
+        const a = store.get().activities.find((x) => x.id === activityId)!;
+        // meta em tempo: registra a meta do dia de uma vez
+        store.addLog(activityId, at, a.goalKind === 'minutes' ? a.goal : undefined);
+      }
+    });
+  }, [user]);
+
   // Pede permissão de notificação na primeira vez (app Android)
   useEffect(() => {
     if (user && isNative() && data.settings.notifications) ensurePermission();
@@ -197,6 +209,10 @@ export default function App() {
               setTab('notes');
             }}
             onCloseDay={() => setCloseDay(true)}
+            onGoals={() => {
+              setProgressView('goals');
+              setTab('progress');
+            }}
           />
         )}
         {tab === 'calendar' && <CalendarScreen onEdit={onEdit} onBack={() => setTab('today')} />}

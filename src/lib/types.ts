@@ -73,6 +73,17 @@ export interface MoneyTx {
   amount: number;
   note?: string;
   at: number;
+  /** Categoria (criada pelo usuário). */
+  category?: string;
+}
+
+/** Categoria de dinheiro criada pelo usuário (ex.: 🍔 Lanche), com limite opcional por mês. */
+export interface MoneyCategory {
+  id: string;
+  name: string;
+  emoji: string;
+  /** Limite de gasto por mês em centavos (0/undefined = sem limite). */
+  limit?: number;
 }
 
 /** Dinheiro previsto para entrar (ex.: "vou vender um site, acima de R$ 1.000"). */
@@ -88,6 +99,7 @@ export interface ExpectedIncome {
 
 export interface Finance {
   txs: MoneyTx[];
+  categories?: MoneyCategory[];
   expected?: ExpectedIncome[];
   /** Meta em centavos (0 = sem meta). */
   goal: number;
@@ -165,6 +177,75 @@ export interface Game {
   missions: Record<string, string[]>;
   /** Conquistas já comemoradas. */
   seenBadges?: string[];
+  /** Missões criadas pelo usuário (marcadas à mão). */
+  customMissions?: CustomMission[];
+  /** Missões automáticas que o usuário desligou. */
+  disabledMissions?: string[];
+  /** Quantas missões automáticas sortear por dia (0 a 3, padrão 3). */
+  autoMissions?: number;
+  /** Missões personalizadas marcadas como feitas, por dia. */
+  missionChecks?: Record<string, string[]>;
+}
+
+export interface CustomMission {
+  id: string;
+  title: string;
+  emoji: string;
+  xp: number;
+}
+
+// ---- desafios, hábitos para largar e metas grandes (tudo criado pelo usuário) ----
+export interface Challenge {
+  id: string;
+  title: string;
+  emoji: string;
+  /** daily = marcar 1x por dia (alvo = nº de dias); count = somar quantidades até o alvo. */
+  kind: 'daily' | 'count';
+  target: number;
+  unit?: string;
+  /** Prazo (AAAA-MM-DD), opcional. */
+  end?: string;
+  xp: number;
+  marks: { at: number; n: number }[];
+  createdAt: number;
+  doneAt?: number;
+  archivedAt?: number;
+}
+
+export interface QuitHabit {
+  id: string;
+  name: string;
+  emoji: string;
+  /** Por que quer largar (aparece no cartão). */
+  why?: string;
+  /** Desde quando está sem. */
+  start: number;
+  /** Recaídas (quando o contador zerou). */
+  slips: number[];
+  createdAt: number;
+  archivedAt?: number;
+}
+
+export interface GoalStep {
+  id: string;
+  text: string;
+  doneAt?: number;
+}
+
+export interface LongGoal {
+  id: string;
+  title: string;
+  emoji: string;
+  why?: string;
+  /** Prazo (AAAA-MM-DD), opcional. */
+  deadline?: string;
+  steps: GoalStep[];
+  stepXp: number;
+  bonusXp: number;
+  /** Mostrar na tela Hoje. */
+  pinned?: boolean;
+  createdAt: number;
+  archivedAt?: number;
 }
 
 export interface ChatMsg {
@@ -225,6 +306,9 @@ export interface UserData {
   finance: Finance;
   notes: Note[];
   reviews: DayReview[];
+  challenges: Challenge[];
+  habits: QuitHabit[];
+  goals: LongGoal[];
   game: Game;
   settings: Settings;
 }

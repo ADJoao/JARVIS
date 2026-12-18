@@ -1,5 +1,5 @@
 import { store, useData } from '../lib/storage';
-import { evaluateSleep, fmtHours, hoursOf, lastSleep } from '../lib/sleep';
+import { evaluateSleep, fmtHours, hoursOf, lastSleep, sleepScore } from '../lib/sleep';
 import { fmtDuration, fmtTime } from '../lib/date';
 import { useState } from 'react';
 import type { SleepEntry } from '../lib/types';
@@ -72,6 +72,7 @@ export function SleepCard({ now, onOpen }: Props) {
 
   const h = last ? hoursOf(last) : 0;
   const v = last ? evaluateSleep(h, goal) : undefined;
+  const score = last ? sleepScore(last, data.sleep, goal) : undefined;
   return (
     <section className="sleep-card glass">
       <div className="sleep-main" onClick={() => onOpen()}>
@@ -84,6 +85,9 @@ export function SleepCard({ now, onOpen }: Props) {
               </strong>
               <p className="small muted">
                 Última noite · {fmtTime(last.start)} → {fmtTime(last.end)} · meta {fmtHours(goal)}
+              </p>
+              <p className="small">
+                Nota do sono: <b className={`tone-text-${score!.tone}`}>{score!.score}/100</b> <span className="muted">· {score!.label}</span>
               </p>
             </>
           ) : (

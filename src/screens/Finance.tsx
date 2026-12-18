@@ -24,6 +24,7 @@ import { FinanceSettings } from '../components/FinanceSettings';
 import type { ExpectedIncome, MoneyTx } from '../lib/types';
 import { BalanceChart } from '../components/BalanceChart';
 import { ExpectedForm } from '../components/GuidedForms';
+import { CategoriesSheet, CategoryPicker, checkBudget, SpendingCard, TxCategorySheet } from '../components/MoneyCategories';
 
 type Mode = 'in' | 'out' | 'adjust';
 
@@ -36,6 +37,9 @@ export function Finance() {
   const [celebrate, setCelebrate] = useState<{ tx: MoneyTx; phrase: string } | null>(null);
   const [expectedOpen, setExpectedOpen] = useState(false);
   const [receiving, setReceiving] = useState<ExpectedIncome | null>(null);
+  const [catsOpen, setCatsOpen] = useState(false);
+  const [txCat, setTxCat] = useState<string | null>(null);
+  const catMap = new Map((f.categories ?? []).map((c) => [c.id, c]));
   const expected = f.expected ?? [];
   const celebrateIncome = (tx: MoneyTx) => {
     setCelebrate({ tx, phrase: randomPhrase(store.get().finance) });
@@ -229,6 +233,8 @@ export function Finance() {
 
       <BalanceChart f={f} hide={hide} />
 
+      <SpendingCard onEdit={() => setCatsOpen(true)} />
+
       <section className="glass list-card">
         <strong>Movimentações</strong>
         {recent.length === 0 && <p className="small muted">Nenhuma movimentação ainda. Registre sua primeira entrada!</p>}
@@ -237,10 +243,16 @@ export function Finance() {
             <span className={`tx-icon ${t.type}`}>
               <Icon name={t.type === 'in' ? 'arrowUp' : t.type === 'out' ? 'arrowDown' : 'scale'} size={16} />
             </span>
-            <span className="tx-main">
+            <span
+              className="tx-main"
+              role={t.type === 'out' ? 'button' : undefined}
+              tabIndex={t.type === 'out' ? 0 : undefined}
+              onClick={() => t.type === 'out' && setTxCat(t.id)}
+            >
               <span className="small">{t.note ?? (t.type === 'in' ? 'Entrada' : t.type === 'out' ? 'Saída' : 'Saldo ajustado')}</span>
               <span className="tiny muted">
                 {WEEKDAYS_SHORT[new Date(t.at).getDay()]} {fmtDayMonth(new Date(t.at))} · {fmtTime(t.at)}
+                {t.type === 'out' && (t.category && catMap.get(t.category) ? ` · ${catMap.get(t.category)!.emoji} ${catMap.get(t.category)!.name}` : ' · sem categoria')}
               </span>
             </span>
             <span className={`tx-value ${t.type === 'out' || (t.type === 'adjust' && t.amount < 0) ? 'neg' : 'pos'}`}>
@@ -271,6 +283,8 @@ export function Finance() {
         />
       )}
       {settings && <FinanceSettings onClose={() => setSettings(false)} />}
+      {catsOpen && <CategoriesSheet onClose={() => setCatsOpen(false)} />}
+      {txCat && <TxCategorySheet txId={txCat} onClose={() => setTxCat(null)} />}
       {expectedOpen && <ExpectedForm onClose={() => setExpectedOpen(false)} />}
       {receiving && (
         <ReceiveSheet
@@ -292,6 +306,7 @@ function MoneySheet({ mode, current, onClose, onIncome }: { mode: Mode; current:
   const [note, setNote] = useState('');
   const [date, setDate] = useState(dayKey(new Date()));
   const [error, setError] = useState('');
+  const [category, setCategory] = useState<string | undefined>();
   const cents = parseMoney(text);
   const title = mode === 'in' ? 'Nova entrada' : mode === 'out' ? 'Nova saída' : 'Ajustar saldo';
 
@@ -306,9 +321,10 @@ function MoneySheet({ mode, current, onClose, onIncome }: { mode: Mode; current:
     const n = new Date();
     if (dayKey(n) === date) d.setHours(n.getHours(), n.getMinutes(), n.getSeconds());
     else d.setHours(12, 0, 0, 0);
-    const tx = store.addTx(mode, cents, note, d.getTime());
+    const tx = store.addTx(mode, cents, note, d.getTime(), mode === 'out' ? category : undefined);
     onClose();
     if (mode === 'in') onIncome(tx);
+    else checkBudget(category);
   };
 
   return (
@@ -345,6 +361,7 @@ function MoneySheet({ mode, current, onClose, onIncome }: { mode: Mode; current:
             maxLength={40}
             onChange={(e) => setNote(e.target.value)}
           />
+          {mode === 'out' && <CategoryPicker value={category} onChange={setCategory} />}
           <label className="field-label" htmlFor="tx-date">
             Data
           </label>
