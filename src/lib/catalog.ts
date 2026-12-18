@@ -96,6 +96,44 @@ export const WALLPAPERS: { id: string; name: string; css: string }[] = [
     name: 'Grafite',
     css: 'radial-gradient(60% 50% at 20% 10%, #64748b77 0%, transparent 60%), radial-gradient(60% 50% at 90% 90%, #47556977 0%, transparent 60%), #0a0b0f',
   },
+  {
+    id: 'lavanda',
+    name: 'Lavanda',
+    css: 'radial-gradient(60% 50% at 80% 0%, #a78bfa99 0%, transparent 60%), radial-gradient(60% 50% at 0% 60%, #f0abfc66 0%, transparent 60%), radial-gradient(60% 45% at 70% 100%, #6366f177 0%, transparent 60%), #0d0a18',
+  },
+  {
+    id: 'neon',
+    name: 'Neon',
+    css: 'radial-gradient(50% 40% at 0% 20%, #22d3ee88 0%, transparent 60%), radial-gradient(50% 40% at 100% 40%, #e879f988 0%, transparent 60%), radial-gradient(60% 45% at 30% 100%, #a3e63566 0%, transparent 60%), #05050c',
+  },
+  {
+    id: 'amoled',
+    name: 'Preto AMOLED',
+    css: '#000',
+  },
+];
+
+/** Cores de destaque (botões, barras, anéis). */
+export const ACCENTS: { id: string; name: string; a: string; b: string }[] = [
+  { id: 'azul', name: 'Azul', a: '#7cc4ff', b: '#b28cff' },
+  { id: 'roxo', name: 'Roxo', a: '#b28cff', b: '#ff7ce0' },
+  { id: 'rosa', name: 'Rosa', a: '#ff7ce0', b: '#ffb86b' },
+  { id: 'vermelho', name: 'Vermelho', a: '#ff6b81', b: '#ffb86b' },
+  { id: 'laranja', name: 'Laranja', a: '#ffa24c', b: '#ff6b81' },
+  { id: 'dourado', name: 'Dourado', a: '#ffd166', b: '#ff9f43' },
+  { id: 'verde', name: 'Verde', a: '#6be3a6', b: '#7cc4ff' },
+  { id: 'ciano', name: 'Ciano', a: '#4ee6e6', b: '#6be3a6' },
+  { id: 'branco', name: 'Grafite', a: '#e5e7f0', b: '#9aa3b8' },
+];
+
+export const FONTS: { id: Settings['font']; name: string; hint: string; css: string }[] = [
+  { id: 'apple', name: 'Apple', hint: 'estilo iPhone (SF)', css: "-apple-system, 'SF Pro Text', 'Inter Variable', sans-serif" },
+  { id: 'inter', name: 'Inter', hint: 'limpa e moderna', css: "'Inter Variable', sans-serif" },
+  { id: 'manrope', name: 'Manrope', hint: 'elegante', css: "'Manrope Variable', sans-serif" },
+  { id: 'outfit', name: 'Outfit', hint: 'geométrica', css: "'Outfit Variable', sans-serif" },
+  { id: 'nunito', name: 'Nunito', hint: 'arredondada', css: "'Nunito Variable', sans-serif" },
+  { id: 'grotesk', name: 'Grotesk', hint: 'tecnológica', css: "'Space Grotesk Variable', sans-serif" },
+  { id: 'system', name: 'Sistema', hint: 'a do celular', css: 'system-ui, Roboto, sans-serif' },
 ];
 
 export function scheduleLabel(s: Schedule): string {

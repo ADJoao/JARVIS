@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { currentSession, endSession } from './lib/auth';
 import { store, useData } from './lib/storage';
-import { WALLPAPERS } from './lib/catalog';
+import { ACCENTS, WALLPAPERS } from './lib/catalog';
 import { rescheduleAll, ensurePermission, isNative } from './lib/notify';
 import type { Activity, UserAccount } from './lib/types';
 import { Login } from './screens/Login';
@@ -20,6 +20,9 @@ import { ActivityEditor } from './components/ActivityEditor';
 import { SleepSheet } from './components/SleepSheet';
 import { LogSheet } from './components/LogSheet';
 import { Icon } from './components/Icon';
+import { CloseDay } from './components/CloseDay';
+import { dayKey } from './lib/date';
+import { pickMissions, TIER_XP } from './lib/quests';
 
 type Tab = 'today' | 'calendar' | 'routines' | 'notes' | 'assistant' | 'finance' | 'progress';
 type ProgressView = 'level' | 'shop' | 'report';
@@ -50,10 +53,38 @@ export default function App() {
   const [progressView, setProgressView] = useState<ProgressView>('level');
   const [xpToast, setXpToast] = useState<{ amount: number; key: number } | null>(null);
   const [levelUp, setLevelUp] = useState<number | null>(null);
+  const [closeDay, setCloseDay] = useState(false);
+  const [badgeToast, setBadgeToast] = useState<{ emoji: string; name: string; xp: number; key: number } | null>(null);
   const data = useData();
 
   // XP e nível: aviso "+N XP" ao ganhar pontos e comemoração ao subir de nível
-  const xpTotal = useMemo(() => (user ? xpSummary(data).total : 0), [user, data]);
+  const xpData = useMemo(() => (user ? xpSummary(data) : null), [user, data]);
+  const xpTotal = xpData?.total ?? 0;
+
+  // missões do dia: sorteia uma vez por dia e guarda
+  useEffect(() => {
+    if (!user) return;
+    const k = dayKey(new Date());
+    if (!data.game.missions?.[k]) store.ensureMissions(k, pickMissions(data, k));
+  }, [user, data]);
+
+  // conquistas novas: mostra um aviso (na primeira vez só guarda as que já tinha)
+  useEffect(() => {
+    if (!xpData) return;
+    const unlocked = xpData.badgeList.filter((b) => b.unlocked).map((b) => b.def.id);
+    const seen = data.game.seenBadges;
+    if (!seen) return store.setGame({ seenBadges: unlocked });
+    const fresh = xpData.badgeList.filter((b) => b.unlocked && !seen.includes(b.def.id));
+    if (!fresh.length) return;
+    store.setGame({ seenBadges: [...seen, ...fresh.map((b) => b.def.id)] });
+    const b = fresh[0];
+    setBadgeToast({ emoji: b.def.emoji, name: b.def.name, xp: TIER_XP[b.def.tier], key: Date.now() });
+  }, [xpData]);
+  useEffect(() => {
+    if (!badgeToast) return;
+    const t = setTimeout(() => setBadgeToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [badgeToast]);
   const prevXp = useRef<number | null>(null);
   useEffect(() => {
     if (!user) {
@@ -78,11 +109,23 @@ export default function App() {
     return () => clearTimeout(t);
   }, [xpToast]);
 
-  // Papel de parede
+  // Aparência: papel de parede, fonte, cor de destaque, vidro, cantos, texto e animações
+  const st = data.settings;
   useEffect(() => {
-    const wp = WALLPAPERS.find((w) => w.id === data.settings.wallpaper) ?? WALLPAPERS[0];
-    document.documentElement.style.setProperty('--wallpaper', wp.css);
-  }, [data.settings.wallpaper]);
+    const root = document.documentElement;
+    const wp = WALLPAPERS.find((w) => w.id === st.wallpaper) ?? WALLPAPERS[0];
+    root.style.setProperty('--wallpaper', wp.css);
+    const ac = ACCENTS.find((c) => c.id === st.accent) ?? ACCENTS[0];
+    root.style.setProperty('--accent', ac.a);
+    root.style.setProperty('--accent-2', ac.b);
+    root.dataset.font = st.font;
+    root.dataset.glass = st.glass;
+    root.dataset.corners = st.corners;
+    root.dataset.text = st.textSize;
+    root.dataset.motion = st.reduceMotion ? 'reduce' : 'full';
+    root.dataset.wall = st.wallpaper;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', st.wallpaper === 'amoled' ? '#000000' : '#070814');
+  }, [st.wallpaper, st.accent, st.font, st.glass, st.corners, st.textSize, st.reduceMotion]);
 
   // Reagenda lembretes quando as atividades/registros mudam
   useEffect(() => {
@@ -153,6 +196,7 @@ export default function App() {
               setNoteOpen(id);
               setTab('notes');
             }}
+            onCloseDay={() => setCloseDay(true)}
           />
         )}
         {tab === 'calendar' && <CalendarScreen onEdit={onEdit} onBack={() => setTab('today')} />}
@@ -188,12 +232,22 @@ export default function App() {
       {editing && <ActivityEditor activity={editing.activity} onClose={() => setEditing(null)} />}
       {logsFor && <LogSheet activityId={logsFor} onClose={() => setLogsFor(null)} />}
       {sleepOpen && <SleepSheet rateId={sleepOpen.rateId} onClose={() => setSleepOpen(null)} />}
+      {closeDay && <CloseDay onClose={() => setCloseDay(false)} />}
       {settingsOpen && <Settings user={user} onClose={() => setSettingsOpen(false)} onLogout={logout} />}
 
       {xpToast && (
         <div key={xpToast.key} className="xp-toast" role="status">
           ✨ +{xpToast.amount} XP
         </div>
+      )}
+      {badgeToast && (
+        <button key={badgeToast.key} className="badge-toast glass-strong" onClick={() => { setBadgeToast(null); setProgressView('level'); setTab('progress'); }}>
+          <span style={{ fontSize: 26 }}>{badgeToast.emoji}</span>
+          <span style={{ textAlign: 'left' }}>
+            <span className="tiny muted d-block">Conquista desbloqueada!</span>
+            <strong>{badgeToast.name}</strong> <span className="xp-text small">+{badgeToast.xp} XP</span>
+          </span>
+        </button>
       )}
       {levelUp && (
         <div className="dialog-backdrop" onClick={() => setLevelUp(null)}>

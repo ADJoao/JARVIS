@@ -54,6 +54,16 @@ export async function rescheduleAll(data: UserData): Promise<void> {
       });
     }
 
+    if (data.settings.closeDayReminder && data.settings.closeDayTime) {
+      const [hour, minute] = data.settings.closeDayTime.split(':').map(Number);
+      list.push({
+        id: numId('__fechar_o_dia__', 78),
+        title: discreet ? DISCREET_TITLE : '🌙 Hora de fechar o dia',
+        body: discreet ? DISCREET_BODY : 'Marque o que você fez hoje e diga como foi o dia. Leva 1 minuto e vale XP!',
+        schedule: { on: { hour, minute }, allowWhileIdle: true },
+      });
+    }
+
     // frases motivacionais (semanal ou diária). Agendamos as próximas ocorrências uma a uma
     // para cada aviso trazer uma frase diferente; o app reagenda sempre que é aberto.
     const f = data.finance;

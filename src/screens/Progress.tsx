@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { store, uid, useData } from '../lib/storage';
-import { CATEGORIES, checkXp, levelInfo, xpForLevel, xpSummary } from '../lib/game';
-import { fmtDayMonth } from '../lib/date';
+import { CATEGORIES, checkXp, leagueOf, levelInfo, xpForLevel, xpSummary } from '../lib/game';
+import { MISSION_XP_BONUS, moodOf, REVIEW_XP, TIER_XP } from '../lib/quests';
+import { MissionsCard } from '../components/Missions';
+import { addDays, dayKey, fmtDayMonth, startOfDay } from '../lib/date';
 import { Ring } from '../components/Ring';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
@@ -42,6 +44,19 @@ function LevelView({ onShop }: { onShop: () => void }) {
   const lv = levelInfo(xp.total);
   const [editXp, setEditXp] = useState(false);
   const maxCat = Math.max(...Object.values(xp.byCategory), 1);
+  const league = leagueOf(lv.level);
+  const [showAll, setShowAll] = useState(false);
+  const unlocked = xp.badgeList.filter((b) => b.unlocked).length;
+  // conquistas: desbloqueadas primeiro, depois as mais perto de sair
+  const badges = [...xp.badgeList].sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || b.done / b.target - a.done / a.target);
+  const moods = Array.from({ length: 14 }, (_, i) => {
+    const d = addDays(startOfDay(new Date()), i - 13);
+    return { d, r: data.reviews.find((x) => x.day === dayKey(d)) };
+  });
+  const moodAvg = (() => {
+    const rs = moods.filter((m) => m.r);
+    return rs.length ? rs.reduce((s2, m) => s2 + m.r!.mood, 0) / rs.length : 0;
+  })();
 
   return (
     <>
@@ -55,10 +70,62 @@ function LevelView({ onShop }: { onShop: () => void }) {
           <p className="small muted">
             {lv.current} / {lv.needed} XP para o nível {lv.level + 1}
           </p>
-          <p className="small muted">{xp.total.toLocaleString('pt-BR')} XP no total</p>
+          <p className="small muted">
+            {xp.total.toLocaleString('pt-BR')} XP no total · {league.emoji} {league.name}
+          </p>
           <button className="pill points-pill" onClick={onShop}>
             ⭐ {xp.points.toLocaleString('pt-BR')} pontos para trocar
           </button>
+        </div>
+      </section>
+
+      <MissionsCard />
+
+      <section className="glass list-card">
+        <div className="chart-head">
+          <strong>🏅 Conquistas</strong>
+          <span className="small muted">
+            {unlocked}/{xp.badgeList.length} · +{xp.badges.toLocaleString('pt-BR')} XP
+          </span>
+        </div>
+        <div className="badge-grid">
+          {(showAll ? badges : badges.slice(0, 9)).map((b) => (
+            <div key={b.def.id} className={`badge ${b.def.tier} ${b.unlocked ? '' : 'locked'}`}>
+              <span className="badge-emoji">{b.def.emoji}</span>
+              <span className="badge-name">{b.def.name}</span>
+              <span className="badge-desc">{b.def.desc}</span>
+              {b.unlocked ? (
+                <span className="tiny xp-text">+{TIER_XP[b.def.tier]} XP</span>
+              ) : (
+                <>
+                  <span className="mission-bar">
+                    <span style={{ width: `${(b.done / b.target) * 100}%` }} />
+                  </span>
+                  <span className="tiny muted">
+                    {b.done}/{b.target}
+                  </span>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+        <button className="btn ghost block" onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Mostrar menos' : `Ver todas (${xp.badgeList.length})`}
+        </button>
+      </section>
+
+      <section className="glass list-card">
+        <div className="chart-head">
+          <strong>🙂 Humor (14 dias)</strong>
+          <span className="small muted">{moodAvg ? `média ${moodOf(Math.round(moodAvg)).emoji} ${moodOf(Math.round(moodAvg)).label}` : 'feche o dia para ver'}</span>
+        </div>
+        <div className="mood-chart">
+          {moods.map(({ d, r }) => (
+            <div key={d.getTime()} title={fmtDayMonth(d)}>
+              <span style={{ opacity: r ? 1 : 0.25, marginBottom: r ? (r.mood - 1) * 9 : 0 }}>{r ? moodOf(r.mood).emoji : '·'}</span>
+              <span className="tiny muted">{d.getDate()}</span>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -103,10 +170,28 @@ function LevelView({ onShop }: { onShop: () => void }) {
             </span>
             <strong className="xp-text">+{g.sleepXp}</strong>
           </div>
+          <div className="xp-row">
+            <span>
+              🎯 Missões do dia<span className="tiny muted"> · 3 por dia, +{MISSION_XP_BONUS} se fizer todas</span>
+            </span>
+            <strong className="xp-text">+10 a 30</strong>
+          </div>
+          <div className="xp-row">
+            <span>
+              🌙 Fechar o dia<span className="tiny muted"> · humor e resumo</span>
+            </span>
+            <strong className="xp-text">+{REVIEW_XP}</strong>
+          </div>
+          <div className="xp-row">
+            <span>
+              🏅 Conquistas<span className="tiny muted"> · bronze, prata e ouro</span>
+            </span>
+            <strong className="xp-text">+30 a 200</strong>
+          </div>
         </div>
         <p className="tiny muted">
           Atividades: XP do tipo a cada registro (até a meta do dia). Notas: metade do XP do tipo por quadradinho, mais o dobro ao completar tudo ou ao passar
-          numa prova. Próximo nível ({lv.level + 1}) em {xpForLevel(lv.level + 1).toLocaleString('pt-BR')} XP.
+          numa prova. Missões ganhas até agora: {xp.missions.toLocaleString('pt-BR')} XP. Próximo nível ({lv.level + 1}) em {xpForLevel(lv.level + 1).toLocaleString('pt-BR')} XP.
         </p>
       </section>
 

@@ -1,6 +1,7 @@
 import type { Activity, CategoryId, Game, Note, Reward, UserData } from './types';
 import { dayKey } from './date';
 import { hoursOf } from './sleep';
+import { badgeCtx, badgeStates, missionXp, REVIEW_XP, TIER_XP, type BadgeState } from './quests';
 
 export const CATEGORIES: { id: CategoryId; name: string; emoji: string; hint: string }[] = [
   { id: 'cuidado', name: 'Cuidados', emoji: '💧', hint: 'água, banheiro, remédio, refeições' },
@@ -41,6 +42,7 @@ export const DEFAULT_GAME = (): Game => ({
   rewards: DEFAULT_REWARDS.map((r) => ({ ...r })),
   redemptions: [],
   seenLevel: 0,
+  missions: {},
 });
 
 const EMOJI_CATEGORY: Record<string, CategoryId> = {
@@ -86,13 +88,30 @@ export interface XpSummary {
   sleep: number;
   spent: number;
   points: number;
+  /** XP de missões diárias (já incluído no total). */
+  missions: number;
+  /** XP de conquistas (já incluído no total). */
+  badges: number;
+  /** XP de dias fechados (já incluído no total). */
+  reviews: number;
+  badgeList: BadgeState[];
 }
+
+const xpCache = new WeakMap<UserData, XpSummary>();
 
 /**
  * XP é calculado a partir do que está registrado (não fica salvo à parte),
  * então desmarcar ou apagar algo tira os pontos automaticamente.
  */
 export function xpSummary(data: UserData): XpSummary {
+  const cached = xpCache.get(data);
+  if (cached) return cached;
+  const r = computeXp(data);
+  xpCache.set(data, r);
+  return r;
+}
+
+function computeXp(data: UserData): XpSummary {
   const g = data.game;
   const by = Object.fromEntries(CATEGORIES.map((c) => [c.id, 0])) as Record<CategoryId, number>;
 
@@ -142,9 +161,16 @@ export function xpSummary(data: UserData): XpSummary {
   }).length * g.sleepXp;
   by.saude += sleep;
 
-  const total = Object.values(by).reduce((s, v) => s + v, 0);
+  // missões, dias fechados e conquistas
+  const ms = missionXp(data);
+  const reviews = data.reviews.length * REVIEW_XP;
+  const base = Object.values(by).reduce((s, v) => s + v, 0) + ms.xp + reviews;
+  const badgeList = badgeStates(badgeCtx(data, levelInfo(base).level, ms));
+  const badges = badgeList.filter((b) => b.unlocked).reduce((s, b) => s + TIER_XP[b.def.tier], 0);
+
+  const total = base + badges;
   const spent = g.redemptions.reduce((s, r) => s + r.cost, 0);
-  return { total, byCategory: by, sleep, spent, points: total - spent };
+  return { total, byCategory: by, sleep, spent, points: total - spent, missions: ms.xp, badges, reviews, badgeList };
 }
 
 /** XP acumulado necessário para chegar ao nível n (nível 1 = 0, 2 = 100, 3 = 300, 4 = 600…). */
@@ -158,8 +184,31 @@ export function levelInfo(totalXp: number) {
   return { level, title: levelTitle(level), current: totalXp - base, needed: next - base, ratio: (totalXp - base) / (next - base), toNext: next - totalXp };
 }
 
-const TITLES = ['Iniciante', 'Aprendiz', 'Focado', 'Dedicado', 'Determinado', 'Disciplinado', 'Imparável', 'Elite', 'Mestre', 'Lenda'];
+const TITLES = [
+  'Recruta',
+  'Aprendiz',
+  'Explorador',
+  'Focado',
+  'Dedicado',
+  'Determinado',
+  'Disciplinado',
+  'Estrategista',
+  'Imparável',
+  'Elite',
+  'Mestre',
+  'Grão-mestre',
+  'Lenda',
+  'Mito',
+];
 export function levelTitle(level: number): string {
   if (level >= 30) return 'JARVIS Supremo';
   return TITLES[Math.min(TITLES.length - 1, Math.floor((level - 1) / 2))];
+}
+
+/** Liga de acordo com o nível (aparece no perfil). */
+export function leagueOf(level: number): { name: string; emoji: string } {
+  if (level >= 25) return { name: 'Liga Diamante', emoji: '💎' };
+  if (level >= 15) return { name: 'Liga Ouro', emoji: '🥇' };
+  if (level >= 8) return { name: 'Liga Prata', emoji: '🥈' };
+  return { name: 'Liga Bronze', emoji: '🥉' };
 }

@@ -40,6 +40,19 @@ export interface LogEntry {
   at: number;
   /** Duração registrada (só em atividades com meta em tempo). */
   minutes?: number;
+  /** Quando o registro foi feito de fato (para saber se foi marcado "na hora" ou depois). */
+  rec?: number;
+}
+
+/** Fechamento do dia: humor e um comentário. */
+export interface DayReview {
+  id: string;
+  /** Dia (AAAA-MM-DD). */
+  day: string;
+  /** 1 (péssimo) a 5 (ótimo). */
+  mood: number;
+  note?: string;
+  at: number;
 }
 
 export interface SleepEntry {
@@ -148,6 +161,10 @@ export interface Game {
   redemptions: Redemption[];
   /** Último nível já comemorado (0 = ainda não inicializado). */
   seenLevel: number;
+  /** Missões sorteadas para cada dia (AAAA-MM-DD → ids). */
+  missions: Record<string, string[]>;
+  /** Conquistas já comemoradas. */
+  seenBadges?: string[];
 }
 
 export interface ChatMsg {
@@ -183,7 +200,19 @@ export interface Settings {
   /** Horário em que pretende dormir (HH:MM). */
   bedtime: string;
   bedtimeReminder: boolean;
+  // ---- aparência ----
+  font: FontId;
+  accent: string;
+  glass: 'glass' | 'strong' | 'solid';
+  corners: 'round' | 'normal' | 'square';
+  textSize: 'small' | 'normal' | 'large';
+  reduceMotion: boolean;
+  // ---- fechar o dia ----
+  closeDayReminder: boolean;
+  closeDayTime: string;
 }
+
+export type FontId = 'apple' | 'inter' | 'manrope' | 'outfit' | 'nunito' | 'grotesk' | 'system';
 
 export interface UserData {
   version: 1;
@@ -195,6 +224,7 @@ export interface UserData {
   sleepingSince?: number;
   finance: Finance;
   notes: Note[];
+  reviews: DayReview[];
   game: Game;
   settings: Settings;
 }

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { store, useData } from '../lib/storage';
-import { MODEL_OPTIONS, WALLPAPERS } from '../lib/catalog';
+import { MODEL_OPTIONS } from '../lib/catalog';
+import { Appearance } from '../components/Appearance';
 import { changePassword, deleteAccount } from '../lib/auth';
 import { ensurePermission, isNative } from '../lib/notify';
 import { Sheet } from '../components/Sheet';
@@ -68,16 +69,7 @@ export function Settings({ user, onClose, onLogout }: Props) {
 
       {msg && <p className="flash">{msg}</p>}
 
-      <h3 className="section-title">
-        <Icon name="palette" size={16} /> Papel de parede
-      </h3>
-      <div className="wallpapers">
-        {WALLPAPERS.map((w) => (
-          <button key={w.id} className={`wallpaper ${s.wallpaper === w.id ? 'on' : ''}`} style={{ background: w.css }} onClick={() => store.setSettings({ wallpaper: w.id })}>
-            <span>{w.name}</span>
-          </button>
-        ))}
-      </div>
+      <Appearance />
 
       <h3 className="section-title">
         <Icon name="bell" size={16} /> Notificações
@@ -114,6 +106,13 @@ export function Settings({ user, onClose, onLogout }: Props) {
               <span className="notif-name">Hora de dormir ({s.bedtime})</span>
               <button className={`mini-toggle ${s.bedtimeReminder ? 'on' : ''}`} onClick={() => store.setSettings({ bedtimeReminder: !s.bedtimeReminder })}>
                 {s.bedtimeReminder ? 'Ligada' : 'Desligada'}
+              </button>
+            </div>
+            <div className="notif-row">
+              <span className="notif-emoji">🌙</span>
+              <span className="notif-name">Hora de fechar o dia ({s.closeDayTime})</span>
+              <button className={`mini-toggle ${s.closeDayReminder ? 'on' : ''}`} onClick={() => store.setSettings({ closeDayReminder: !s.closeDayReminder })}>
+                {s.closeDayReminder ? 'Ligada' : 'Desligada'}
               </button>
             </div>
             {activeActs.map((a) => (
@@ -170,6 +169,21 @@ export function Settings({ user, onClose, onLogout }: Props) {
         </div>
       </div>
       <p className="tiny muted">O recomendado para adultos é de 7 a 9 horas por noite.</p>
+
+      <h3 className="section-title">🌙 Fechar o dia</h3>
+      <div className="toggle-row">
+        <div>
+          <strong>Lembrete para fechar o dia</strong>
+          <p className="muted small">Um aviso à noite para marcar o que você fez e dizer como foi o dia.</p>
+        </div>
+        <button className={`switch ${s.closeDayReminder ? 'on' : ''}`} aria-label="Lembrete para fechar o dia" onClick={() => store.setSettings({ closeDayReminder: !s.closeDayReminder })} />
+      </div>
+      {s.closeDayReminder && (
+        <div>
+          <label className="field-label">Horário do lembrete</label>
+          <input type="time" className="input" value={s.closeDayTime} onChange={(e) => e.target.value && store.setSettings({ closeDayTime: e.target.value })} />
+        </div>
+      )}
 
       <h3 className="section-title">
         <Icon name="sparkles" size={16} /> Conversa inteligente (IA)

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useData, store } from '../lib/storage';
 import { dayStats, indexLogs, lastLog, logsOn, streak } from '../lib/stats';
-import { addDays, fmtDuration, fmtLongDate, greeting, sameDay, startOfDay, startOfWeek, WEEKDAYS_SHORT } from '../lib/date';
+import { addDays, dayKey, fmtDuration, fmtLongDate, greeting, sameDay, startOfDay, startOfWeek, WEEKDAYS_SHORT } from '../lib/date';
 import { Ring } from '../components/Ring';
 import { Icon } from '../components/Icon';
 import { ActivityCard } from '../components/ActivityCard';
@@ -9,6 +9,8 @@ import { SleepCard } from '../components/SleepCard';
 import { balance, goalProgress, moneyOrHidden } from '../lib/finance';
 import { levelInfo, noteProgress, xpSummary } from '../lib/game';
 import { notesForToday } from './Notes';
+import { MissionsCard } from '../components/Missions';
+import { moodOf, REVIEW_XP } from '../lib/quests';
 import type { Activity } from '../lib/types';
 
 interface Props {
@@ -22,6 +24,7 @@ interface Props {
   onRoutines: () => void;
   onProgress: () => void;
   onNote: (id: string) => void;
+  onCloseDay: () => void;
 }
 
 function useNow(ms = 30_000) {
@@ -33,7 +36,7 @@ function useNow(ms = 30_000) {
   return now;
 }
 
-export function Today({ userName, onEdit, onSettings, onSleep, onLogs, onCalendar, onFinance, onRoutines, onProgress, onNote }: Props) {
+export function Today({ userName, onEdit, onSettings, onSleep, onLogs, onCalendar, onFinance, onRoutines, onProgress, onNote, onCloseDay }: Props) {
   const data = useData();
   const now = useNow();
   const [selected, setSelected] = useState(() => startOfDay(new Date()));
@@ -111,6 +114,10 @@ export function Today({ userName, onEdit, onSettings, onSleep, onLogs, onCalenda
           );
         })}
       </div>
+
+      {isToday && <MissionsCard compact />}
+
+      {isToday && <CloseDayButton onOpen={onCloseDay} now={now} />}
 
       {isToday && <SleepCard now={now} onOpen={onSleep} />}
 
@@ -215,6 +222,25 @@ export function Today({ userName, onEdit, onSettings, onSleep, onLogs, onCalenda
         <Icon name="plus" size={28} stroke={2.5} />
       </button>
     </div>
+  );
+}
+
+/** Atalho para "Fechar o dia" (fica em destaque à noite). */
+function CloseDayButton({ onOpen, now }: { onOpen: () => void; now: number }) {
+  const reviews = useData().reviews;
+  const r = reviews.find((x) => x.day === dayKey(now));
+  const evening = new Date(now).getHours() >= 18;
+  return (
+    <button className={`close-day-btn ${evening && !r ? 'glass-strong' : 'glass'}`} onClick={onOpen}>
+      <span className="cd-emoji">{r ? moodOf(r.mood).emoji : '🌙'}</span>
+      <span className="cd-main">
+        <strong>{r ? 'Dia fechado' : 'Fechar o dia'}</strong>
+        <span className="tiny muted">
+          {r ? `Humor: ${moodOf(r.mood).label} · toque para mudar` : `Marque tudo o que fez de uma vez e diga como foi · +${REVIEW_XP} XP`}
+        </span>
+      </span>
+      <Icon name="right" size={18} />
+    </button>
   );
 }
 

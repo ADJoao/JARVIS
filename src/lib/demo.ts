@@ -1,10 +1,11 @@
-import type { Activity, LogEntry, MoneyTx, SleepEntry, UserAccount, UserData } from './types';
+import type { Activity, DayReview, LogEntry, MoneyTx, SleepEntry, UserAccount, UserData } from './types';
 import { DEFAULT_FINANCE } from './finance';
 import { DEFAULT_GAME } from './game';
 import { toBlocks } from './noteTemplates';
 import { dayKey } from './date';
 import { listUsers, login, register } from './auth';
 import { DEFAULT_SETTINGS } from './storage';
+import { pickMissions } from './quests';
 
 export const DEMO_NAME = 'Demonstração';
 const DEMO_PASS = 'demo1234';
@@ -65,8 +66,14 @@ function demoData(): UserData {
     }
     if (r(7) < 0.15) txs.push({ id: `o${i}`, type: 'out', amount: Math.round((80 + r(8) * 300) * 100), note: 'Gasto', at: today.getTime() - i * day + 15 * 3600_000 });
   }
-  return {
+  const reviews: DayReview[] = [];
+  for (let i = 12; i >= 1; i--) {
+    const r = rand(i * 53);
+    reviews.push({ id: `rv${i}`, day: dayKey(today.getTime() - i * day), mood: 2 + Math.round(r * 3), at: today.getTime() - i * day + 21.5 * 3600_000 });
+  }
+  const data: UserData = {
     version: 1,
+    reviews,
     activities,
     logs,
     sleep,
@@ -130,6 +137,11 @@ function demoData(): UserData {
     chat: [],
     settings: { ...DEFAULT_SETTINGS, bedtimeReminder: true },
   };
+  for (let i = 7; i >= 1; i--) {
+    const k = dayKey(today.getTime() - i * day);
+    data.game.missions[k] = pickMissions(data, k);
+  }
+  return data;
 }
 
 /** Entra na conta de demonstração (cria e preenche na primeira vez). */

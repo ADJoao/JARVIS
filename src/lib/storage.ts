@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Activity, Finance, Game, LogEntry, MoneyTx, Note, Reward, Settings, SleepEntry, UserData } from './types';
+import type { Activity, DayReview, Finance, Game, LogEntry, MoneyTx, Note, Reward, Settings, SleepEntry, UserData } from './types';
 import { DEFAULT_GAME } from './game';
 import { DEFAULT_FINANCE, balance } from './finance';
 
@@ -17,6 +17,14 @@ export const DEFAULT_SETTINGS: Settings = {
   sleepGoal: 8,
   bedtime: '23:00',
   bedtimeReminder: false,
+  font: 'apple',
+  accent: 'azul',
+  glass: 'glass',
+  corners: 'normal',
+  textSize: 'normal',
+  reduceMotion: false,
+  closeDayReminder: false,
+  closeDayTime: '21:30',
 };
 
 const emptyData = (): UserData => ({
@@ -27,6 +35,7 @@ const emptyData = (): UserData => ({
   sleep: [],
   finance: DEFAULT_FINANCE(),
   notes: [],
+  reviews: [],
   game: DEFAULT_GAME(),
   settings: { ...DEFAULT_SETTINGS },
 });
@@ -39,6 +48,7 @@ function migrate(parsed: Partial<UserData>): UserData {
     ...parsed,
     finance: { ...DEFAULT_FINANCE(), ...parsed.finance },
     notes: parsed.notes ?? [],
+    reviews: parsed.reviews ?? [],
     game: { ...DEFAULT_GAME(), ...parsed.game, xp: { ...DEFAULT_GAME().xp, ...parsed.game?.xp } },
     settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
   } as UserData;
@@ -128,7 +138,8 @@ class Store {
   }
 
   addLog(activityId: string, at = Date.now(), minutes?: number): LogEntry {
-    const log: LogEntry = minutes ? { id: uid(), activityId, at, minutes } : { id: uid(), activityId, at };
+    const rec = Date.now();
+    const log: LogEntry = minutes ? { id: uid(), activityId, at, minutes, rec } : { id: uid(), activityId, at, rec };
     this.update((d) => ({ ...d, logs: [...d.logs, log] }));
     return log;
   }
@@ -235,6 +246,19 @@ class Store {
 
   deleteNote(id: string) {
     this.update((d) => ({ ...d, notes: d.notes.filter((n) => n.id !== id) }));
+  }
+
+  // ---- fechar o dia ----
+  saveReview(day: string, mood: number, note?: string) {
+    const r: DayReview = { id: uid(), day, mood, note: note?.trim() || undefined, at: Date.now() };
+    this.update((d) => ({ ...d, reviews: [...d.reviews.filter((x) => x.day !== day), r] }));
+    return r;
+  }
+
+  /** Sorteia (uma vez) as missões do dia e guarda, para não mudarem durante o dia. */
+  ensureMissions(day: string, ids: string[]) {
+    if (this.data.game.missions?.[day]) return;
+    this.update((d) => ({ ...d, game: { ...d.game, missions: { ...d.game.missions, [day]: ids } } }));
   }
 
   // ---- pontos e lojinha ----
